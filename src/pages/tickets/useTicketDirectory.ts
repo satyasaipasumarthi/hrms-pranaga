@@ -2,7 +2,6 @@
 // and starts the deadline automation (warnings, escalation, auto-close).
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "@/hooks/use-toast";
 import type { AuthUser } from "@/lib/roles";
 import * as api from "./api";
 import { ticketKeys } from "./hooks";
@@ -25,7 +24,6 @@ export const useTicketDirectory = (user: AuthUser | null, me: TicketPerson) => {
       .then((rows) => !cancelled && setTeams(rows))
       .catch((error) => {
         console.error("[tickets] teams", error);
-        if (!cancelled) toast({ title: "Could not load teams", description: "Sub categories are unavailable.", variant: "destructive" });
       })
       .finally(() => !cancelled && setTeamsLoading(false));
     void api.runAutomationThrottled().then(() => queryClient.invalidateQueries({ queryKey: ticketKeys.all }));
