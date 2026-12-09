@@ -5,19 +5,35 @@ import { supabase } from "@/lib/supabase";
 import type { TicketEmployee, TicketPerson, TicketTeam } from "./types";
 
 export const fetchTicketTeams = async (): Promise<TicketTeam[]> => {
-  const rows = await fetchTeams();
-  return rows
-    .map((row) => ({ id: row.id, name: row.team_name, category: row.category, subCategory: row.sub_category }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  try {
+    const rows = await fetchTeams();
+    if (rows.length > 0) {
+      return rows
+        .map((row) => ({ id: row.id, name: row.team_name, category: row.category, subCategory: row.sub_category }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+    }
+  } catch (error) {
+    console.warn("[tickets] teams table unavailable, using departments", error);
+  }
+  return fetchTicketDepartments();
 };
 
-
 export const fetchTicketDepartments = async (): Promise<TicketTeam[]> => {
-  const { data, error } = await supabase
-    .from("departments")
-    .select("department_name")
-    .not("department_name", "is", null)
-    .order("department_name", { ascending: true });
+  // ticket_departments() is security definer, so every role can read the list.
+  const rpc = await supabase.rpc("ticket_departments");
+  let data: { department_name: string | null }[] | null = rpc.data as { department_name: string | null }[] | null;
+  let error = rpc.error;
+
+  if (error) {
+    console.warn("[tickets] ticket_departments RPC unavailable, querying departments", error);
+    const fallback = await supabase
+      .from("departments")
+      .select("department_name")
+      .not("department_name", "is", null)
+      .order("department_name", { ascending: true });
+    data = fallback.data;
+    error = fallback.error;
+  }
 
   if (error) {
     console.error("[tickets] Failed to fetch departments:", error);
@@ -28,16 +44,16 @@ export const fetchTicketDepartments = async (): Promise<TicketTeam[]> => {
   return (data ?? [])
     .filter((row) => row.department_name?.trim())
     .filter((row) => {
-      const name = row.department_name.trim();
+      const name = (row.department_name ?? "").trim();
       if (seen.has(name)) return false;
       seen.add(name);
       return true;
     })
     .map((row) => ({
-      id: row.department_name.trim(),
-      name: row.department_name.trim(),
+      id: (row.department_name ?? "").trim(),
+      name: (row.department_name ?? "").trim(),
       category: "ItOperations",
-      subCategory: row.department_name.trim(),
+      subCategory: (row.department_name ?? "").trim(),
     }));
 };
 

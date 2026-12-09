@@ -691,6 +691,20 @@ as $$
   order by p.name;
 $$;
 
+-- Department names for the ticket form (the departments table is not readable by every role).
+create or replace function public.ticket_departments()
+returns table (department_name text)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select distinct trim(d.department_name)
+  from public.departments d
+  where nullif(trim(d.department_name), '') is not null
+  order by 1;
+$$;
+
 -- Onboarded employees whose department matches a team (assignee list).
 create or replace function public.ticket_team_employees(departments text[])
 returns table (id uuid, name text, email text, designation text, department text)
@@ -801,6 +815,7 @@ end $$;
 -- Called directly by the app or by security policies (logged-in users only):
 grant execute on function public.ticket_directory() to authenticated;
 grant execute on function public.ticket_team_employees(text[]) to authenticated;
+grant execute on function public.ticket_departments() to authenticated;
 grant execute on function public.run_ticket_automation() to authenticated;
 grant execute on function public.can_view_ticket_id(uuid) to authenticated;
 grant execute on function public.can_edit_ticket_id(uuid) to authenticated;
